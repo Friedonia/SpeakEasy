@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>de</string>
+    <key>CFBundleExecutable</key>
+    <string>SpeakEasy</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.speakeasy.voice</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>SpeakEasy</string>
+    <key>CFBundleDisplayName</key>
+    <string>SpeakEasy</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>SpeakEasy verbindet sich automatisch über das lokale WLAN mit deinem iPhone für Live-Diktate, Laborberichte und das geteilte Clipboard.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_speakeasy._tcp</string>
+    </array>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>SpeakEasy benötigt Zugriff auf das Mikrofon, um deine Sprache aufzunehmen und lokal mit Gemma zu transkribieren.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>SpeakEasy benötigt Zugriff auf deinen Kalender, um erkannte Termine aus deinen Sprachnotizen direkt lokal einzutragen.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>SpeakEasy benötigt Zugriff auf deine Kalender, damit du auswählen kannst, in welchen Kalender ein Termin eingetragen wird.</string>
+    <key>NSSupportsAutomaticTermination</key>
+    <false/>
+    <key>NSSupportsSuddenTermination</key>
+    <false/>
+</dict>
+</plist>

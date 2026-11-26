@@ -1,0 +1,389 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		3D2BD914FCE5D63E70E4DC7D /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9156BF4BEB86B919BB7AE235 /* Models.swift */; };
+		B05B231AB0778FEDCDD8B501 /* LabRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F4BA7DFC10A22CB7778F3C8 /* LabRecorder.swift */; };
+		C3FAC4F4097275B3391B3659 /* OnDeviceSpeechProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6393700B31FFF14377EA4B34 /* OnDeviceSpeechProcessor.swift */; };
+		E7911BFE47BC87667EC4580C /* StorageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5B758F5591A22D5DF3CE1A /* StorageManager.swift */; };
+		A1B2C3D4E5F6012345678901 /* MacSyncClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6012345678902 /* MacSyncClient.swift */; };
+		B1B2C3D4E5F6012345678903 /* SpeakEasyIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B2C3D4E5F6012345678905 /* SpeakEasyIntents.swift */; };
+		B1B2C3D4E5F6012345678904 /* SpeakEasyIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B2C3D4E5F6012345678905 /* SpeakEasyIntents.swift */; };
+		0C95A3E8187E091B12231D15 /* iOSAppController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39B9C423B9643F9EAA47D3B1 /* iOSAppController.swift */; };
+		B6A539FE3BEF7D3C4B207E3F /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B7365CF1618707609EB5A68 /* ContentView.swift */; };
+		89539B45F188EB57D91247BF /* SpeakEasyiOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C1BBEE8016479A1CA932DD9 /* SpeakEasyiOSApp.swift */; };
+		BCC31A80CF0E56D58BBD0C42 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 30E458BFF3C57EAB46A1A338 /* Assets.xcassets */; };
+		3D81BC2A84F4A55D87318B38 /* SpeakEasyWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C930C88B558EFF6BF3CC57A /* SpeakEasyWidget.swift */; };
+		CEDB846F3AE194A925AF6D48 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A41AD69E92589FD0CEE0B2DB /* WidgetKit.framework */; };
+		29C624B19B535D0DCEBD9483 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E67FCF49C0C6F255316445A8 /* SwiftUI.framework */; };
+		8A4A51ACD70827F68FC77EB4 /* SpeakEasyWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D4EF8614512C381021201CDC /* SpeakEasyWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		0DD22CB6C2E8E29B0AF6C12D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 27A1AD6AAE87DBBD0134BD13 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 15E2E71E82191D32768104EB;
+			remoteInfo = SpeakEasyWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		354DE1AFDDAA7FBB961D5290 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				8A4A51ACD70827F68FC77EB4 /* SpeakEasyWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		8CAF593238279B8BAE1FA6EA /* SpeakEasyiOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SpeakEasyiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D4EF8614512C381021201CDC /* SpeakEasyWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SpeakEasyWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		9156BF4BEB86B919BB7AE235 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		4F4BA7DFC10A22CB7778F3C8 /* LabRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabRecorder.swift; sourceTree = "<group>"; };
+		6393700B31FFF14377EA4B34 /* OnDeviceSpeechProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDeviceSpeechProcessor.swift; sourceTree = "<group>"; };
+		7A5B758F5591A22D5DF3CE1A /* StorageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageManager.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6012345678902 /* MacSyncClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSyncClient.swift; sourceTree = "<group>"; };
+		B1B2C3D4E5F6012345678905 /* SpeakEasyIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakEasyIntents.swift; sourceTree = "<group>"; };
+		39B9C423B9643F9EAA47D3B1 /* iOSAppController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iOSAppController.swift; sourceTree = "<group>"; };
+		2B7365CF1618707609EB5A68 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		3C1BBEE8016479A1CA932DD9 /* SpeakEasyiOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakEasyiOSApp.swift; sourceTree = "<group>"; };
+		844803A5F0485D21599A2B0F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		30E458BFF3C57EAB46A1A338 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		5C930C88B558EFF6BF3CC57A /* SpeakEasyWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakEasyWidget.swift; sourceTree = "<group>"; };
+		4D1600AAD383872AE5F8360A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A41AD69E92589FD0CEE0B2DB /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		E67FCF49C0C6F255316445A8 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		F001BC2AF9EB5498B3360756 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		C86C06E737A2123D76E2FABB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				29C624B19B535D0DCEBD9483 /* SwiftUI.framework in Frameworks */,
+				CEDB846F3AE194A925AF6D48 /* WidgetKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0C54F0470E2253EA01E96383 = {
+			isa = PBXGroup;
+			children = (
+				85D886A47D4C8E6A18952A85 /* SpeakEasyiOS */,
+				2C8095745F5C31951599BCDB /* SpeakEasyWidget */,
+				3B1AF9D0123716245E49358C /* Frameworks */,
+				FE09FC8ADF379301B19F0D84 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		85D886A47D4C8E6A18952A85 /* SpeakEasyiOS */ = {
+			isa = PBXGroup;
+			children = (
+				9156BF4BEB86B919BB7AE235 /* Models.swift */,
+				4F4BA7DFC10A22CB7778F3C8 /* LabRecorder.swift */,
+				6393700B31FFF14377EA4B34 /* OnDeviceSpeechProcessor.swift */,
+				7A5B758F5591A22D5DF3CE1A /* StorageManager.swift */,
+				A1B2C3D4E5F6012345678902 /* MacSyncClient.swift */,
+				B1B2C3D4E5F6012345678905 /* SpeakEasyIntents.swift */,
+				39B9C423B9643F9EAA47D3B1 /* iOSAppController.swift */,
+				2B7365CF1618707609EB5A68 /* ContentView.swift */,
+				3C1BBEE8016479A1CA932DD9 /* SpeakEasyiOSApp.swift */,
+				30E458BFF3C57EAB46A1A338 /* Assets.xcassets */,
+				844803A5F0485D21599A2B0F /* Info.plist */,
+			);
+			path = SpeakEasyiOS;
+			sourceTree = "<group>";
+		};
+		2C8095745F5C31951599BCDB /* SpeakEasyWidget */ = {
+			isa = PBXGroup;
+			children = (
+				5C930C88B558EFF6BF3CC57A /* SpeakEasyWidget.swift */,
+				4D1600AAD383872AE5F8360A /* Info.plist */,
+			);
+			path = SpeakEasyWidget;
+			sourceTree = "<group>";
+		};
+		3B1AF9D0123716245E49358C /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				A41AD69E92589FD0CEE0B2DB /* WidgetKit.framework */,
+				E67FCF49C0C6F255316445A8 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		FE09FC8ADF379301B19F0D84 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				8CAF593238279B8BAE1FA6EA /* SpeakEasyiOS.app */,
+				D4EF8614512C381021201CDC /* SpeakEasyWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		7C16F45EC7181FC8D8A12CC3 /* SpeakEasyiOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 23746EFE221170E24101FE05 /* Build configuration list for PBXNativeTarget "SpeakEasyiOS" */;
+			buildPhases = (
+				8682261519D15BD64A9E5D31 /* Sources */,
+				F001BC2AF9EB5498B3360756 /* Frameworks */,
+				E28FAD8F60ECDED9B4AD087A /* Resources */,
+				354DE1AFDDAA7FBB961D5290 /* Embed Foundation Extensions */,
+			);
+			buildRules = ();
+			dependencies = (
+				D4A9F4575995553F848634DB /* PBXTargetDependency */,
+			);
+			name = SpeakEasyiOS;
+			productName = SpeakEasyiOS;
+			productReference = 8CAF593238279B8BAE1FA6EA /* SpeakEasyiOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		15E2E71E82191D32768104EB /* SpeakEasyWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3830FEBA1CBED008B7D01379 /* Build configuration list for PBXNativeTarget "SpeakEasyWidget" */;
+			buildPhases = (
+				85B53C7A615CCE39E04693F3 /* Sources */,
+				C86C06E737A2123D76E2FABB /* Frameworks */,
+				A0AD9CEC41780F670929E69C /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = SpeakEasyWidget;
+			productName = SpeakEasyWidget;
+			productReference = D4EF8614512C381021201CDC /* SpeakEasyWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		27A1AD6AAE87DBBD0134BD13 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					7C16F45EC7181FC8D8A12CC3 = {CreatedOnToolsVersion = 26.0; };
+					15E2E71E82191D32768104EB = {CreatedOnToolsVersion = 26.0; };
+				};
+			};
+			buildConfigurationList = 3D29D9F3A882C4202964FB56 /* Build configuration list for PBXProject "SpeakEasy" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = de;
+			hasScannedForEncodings = 0;
+			knownRegions = (de, en, Base);
+			mainGroup = 0C54F0470E2253EA01E96383;
+			productRefGroup = FE09FC8ADF379301B19F0D84 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				7C16F45EC7181FC8D8A12CC3 /* SpeakEasyiOS */,
+				15E2E71E82191D32768104EB /* SpeakEasyWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E28FAD8F60ECDED9B4AD087A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BCC31A80CF0E56D58BBD0C42 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A0AD9CEC41780F670929E69C /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		8682261519D15BD64A9E5D31 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3D2BD914FCE5D63E70E4DC7D /* Models.swift in Sources */,
+				B05B231AB0778FEDCDD8B501 /* LabRecorder.swift in Sources */,
+				C3FAC4F4097275B3391B3659 /* OnDeviceSpeechProcessor.swift in Sources */,
+				E7911BFE47BC87667EC4580C /* StorageManager.swift in Sources */,
+				A1B2C3D4E5F6012345678901 /* MacSyncClient.swift in Sources */,
+				B1B2C3D4E5F6012345678903 /* SpeakEasyIntents.swift in Sources */,
+				0C95A3E8187E091B12231D15 /* iOSAppController.swift in Sources */,
+				B6A539FE3BEF7D3C4B207E3F /* ContentView.swift in Sources */,
+				89539B45F188EB57D91247BF /* SpeakEasyiOSApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		85B53C7A615CCE39E04693F3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3D81BC2A84F4A55D87318B38 /* SpeakEasyWidget.swift in Sources */,
+				B1B2C3D4E5F6012345678904 /* SpeakEasyIntents.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D4A9F4575995553F848634DB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 15E2E71E82191D32768104EB /* SpeakEasyWidget */;
+			targetProxy = 0DD22CB6C2E8E29B0AF6C12D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		855D4B0C75ECD556474FD8F5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+			};
+			name = Debug;
+		};
+		4E74312DBBD620AE1CB5D771 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		967DE5DAE8F9C3546488D3FD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = H326LK7Y9Y;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SpeakEasyiOS/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fs.h326lk7y9y.speakeasy;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "MAIN_APP $(inherited)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		70A5F3AAC43D0790B57ED51A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = H326LK7Y9Y;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SpeakEasyiOS/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fs.h326lk7y9y.speakeasy;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "MAIN_APP $(inherited)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		28D84A730E4B4D8D7388922C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = H326LK7Y9Y;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SpeakEasyWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fs.h326lk7y9y.speakeasy.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		9751983A8C4272365709CF59 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = H326LK7Y9Y;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SpeakEasyWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fs.h326lk7y9y.speakeasy.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3D29D9F3A882C4202964FB56 /* Build configuration list for PBXProject "SpeakEasy" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				855D4B0C75ECD556474FD8F5 /* Debug */,
+				4E74312DBBD620AE1CB5D771 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		23746EFE221170E24101FE05 /* Build configuration list for PBXNativeTarget "SpeakEasyiOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				967DE5DAE8F9C3546488D3FD /* Debug */,
+				70A5F3AAC43D0790B57ED51A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		3830FEBA1CBED008B7D01379 /* Build configuration list for PBXNativeTarget "SpeakEasyWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				28D84A730E4B4D8D7388922C /* Debug */,
+				9751983A8C4272365709CF59 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 27A1AD6AAE87DBBD0134BD13 /* Project object */;
+}

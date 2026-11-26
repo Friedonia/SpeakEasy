@@ -1,0 +1,10 @@
+.DS_Store
+.build/
+SpeakEasy.app/
+SpeakEasy-iOS/build/
+SpeakEasy-iOS/DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+__pycache__/
+*.pyc
+/tmp/
