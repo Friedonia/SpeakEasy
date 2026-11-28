@@ -160,22 +160,18 @@ struct OnDeviceSpeechProcessor: Sendable {
         return grouped
     }
 
-    // MARK: - Lightweight Categorization (Labor / Vorlesung / Meeting)
+    // MARK: - Lightweight Categorization (Meeting / Vorlesung)
 
     func detectSessionKind(in text: String) -> iOSSessionKind {
         let lower = text.lowercased()
-        let labSignals = ["labor", "praktikum", "versuch", "institut", "pipett", "lösung", "probe", "reagenz", "protokoll", "versuchsaufbau", "betreuer", "titrat", "synthese"]
         let lectureSignals = ["vorlesung", "professor", "dozent", "klausur", "semester", "kapitel", "folie", "übung", "theorie"]
         let meetingSignals = ["meeting", "besprechung", "agenda", "sprint", "projekt", "deadline", "abstimmung"]
 
-        let labScore = labSignals.filter { lower.contains($0) }.count
         let lectureScore = lectureSignals.filter { lower.contains($0) }.count
         let meetingScore = meetingSignals.filter { lower.contains($0) }.count
 
-        if labScore >= lectureScore && labScore >= meetingScore && labScore > 0 { return .labor }
-        if lectureScore >= meetingScore && lectureScore > 0 { return .vorlesung }
-        if meetingScore > 0 { return .meeting }
-        return .labor
+        if lectureScore > meetingScore && lectureScore > 0 { return .vorlesung }
+        return .meeting
     }
 
     private func extractInstituteOrContext(in text: String) -> String {
@@ -211,7 +207,7 @@ struct OnDeviceSpeechProcessor: Sendable {
         }
 
         var parts = [
-            "# [\(kind.rawValue)] Bericht",
+            "# [\(kind.displayName)] Bericht",
             "- Gesamtdauer: \(LabSession.formatTimestamp(totalDuration))",
             "- Erkannte Abschnitte: \(lines.count)"
         ]
@@ -251,7 +247,7 @@ struct OnDeviceSpeechProcessor: Sendable {
             "temperature": 0.15,
             "reasoning_effort": "none",
             "messages": [
-                ["role": "system", "content": "Erstelle ein strukturiertes \(kind.rawValue)-Protokoll auf Deutsch (Markdown) inkl. Institut/Kontext, Beteiligten, Anweisungen, Materialien/Messwerten und Zusammenfassung."],
+                ["role": "system", "content": "Erstelle ein strukturiertes \(kind.displayName)-Protokoll auf Deutsch (Markdown) inkl. Kontext, Beteiligten, Aufgaben, Punkten und Zusammenfassung."],
                 ["role": "user", "content": String(transcript.prefix(40_000))]
             ]
         ]

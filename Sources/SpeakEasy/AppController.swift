@@ -63,12 +63,40 @@ final class AppController: ObservableObject {
 
     init() {
         recorder.$audioLevel.assign(to: &$audioLevel)
+        purgeExpiredTempAudioFiles()
         configureSyncServer()
         startDownloadsAirDropMonitor()
         Task {
             await refreshOllamaStatus()
             await rollupPendingPastDays()
             await condenseUnusedSessionsIfNeeded()
+        }
+    }
+
+    /// Ensures any temporary incoming audio chunks or dropped-file caches older than 24 hours are removed.
+    func purgeExpiredTempAudioFiles(maxAgeSeconds: TimeInterval = 24 * 3600) {
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory
+        guard let entries = try? fm.contentsOfDirectory(
+            at: tmp,
+            includingPropertiesForKeys: [.creationDateKey, .contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        ) else { return }
+
+        let now = Date()
+        for url in entries {
+            let name = url.lastPathComponent
+            let isSpeakEasyTemp = name.hasPrefix("speakeasy_session_")
+                || name.hasPrefix("speakeasy_inline_")
+                || name.hasPrefix("iphone_sync_")
+                || name.hasPrefix("SpeakEasyDrops-")
+                || (name.hasPrefix("speakeasy") && ["wav", "m4a", "caf", "aac", "mp3"].contains(url.pathExtension.lowercased()))
+            guard isSpeakEasyTemp else { continue }
+            let vals = try? url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
+            let fileDate = vals?.contentModificationDate ?? vals?.creationDate ?? now
+            if now.timeIntervalSince(fileDate) > maxAgeSeconds {
+                try? fm.removeItem(at: url)
+            }
         }
     }
 
@@ -212,42 +240,60 @@ final class AppController: ObservableObject {
 
         switch activePayload {
         case .merged(let text, let paths):
-            ClipboardManager.copyMerged(text: text, attachmentPaths: paths)
+            let effectivePaths = stagedAttachmentPaths.isEmpty ? paths : stagedAttachmentPaths
+            ClipboardManager.copyMerged(text: text, attachmentPaths: effectivePaths)
             copyFlashCounter += 1
-            stagedSinceLastTranscription = false
             if phase == .readyToCopy {
                 phase = .idle
             }
         case .transcript(let text):
-            if !stagedAttachmentPaths.isEmpty && stagedSinceLastTranscription {
+            if !stagedAttachmentPaths.isEmpty {
                 ClipboardManager.copyMerged(text: text, attachmentPaths: stagedAttachmentPaths)
             } else {
                 ClipboardManager.copyText(text)
             }
             copyFlashCounter += 1
-            stagedSinceLastTranscription = false
             if phase == .readyToCopy {
                 phase = .idle
             }
         case .files(let urls):
-            let names = ClipboardManager.copyFiles(urls)
+            let currentURLs = stagedAttachmentPaths.isEmpty
+                ? urls
+                : stagedAttachmentPaths.map { URL(fileURLWithPath: $0) }
+            let names = ClipboardManager.copyFiles(currentURLs)
             if !names.isEmpty {
                 copyFlashCounter += 1
             }
-            stagedSinceLastTranscription = false
             if phase == .readyToCopy {
                 phase = .idle
             }
         case .image(let img):
-            ClipboardManager.copyImage(img)
-            copyFlashCounter += 1
-            stagedSinceLastTranscription = false
+            if stagedAttachmentPaths.count >= 2 {
+                let currentURLs = stagedAttachmentPaths.map { URL(fileURLWithPath: $0) }
+                let names = ClipboardManager.copyFiles(currentURLs)
+                if !names.isEmpty {
+                    copyFlashCounter += 1
+                }
+            } else {
+                ClipboardManager.copyImage(img)
+                copyFlashCounter += 1
+            }
             if phase == .readyToCopy {
                 phase = .idle
             }
         case .none:
-            // Fallback to newest transcript if available
-            if !lastTranscript.isEmpty {
+            // Fallback to newest staged files or transcript if available
+            if !stagedAttachmentPaths.isEmpty {
+                let currentURLs = stagedAttachmentPaths.map { URL(fileURLWithPath: $0) }
+                if !lastTranscript.isEmpty && hasActiveTranscriptForMerge {
+                    ClipboardManager.copyMerged(text: lastTranscript, attachmentPaths: stagedAttachmentPaths)
+                    copyFlashCounter += 1
+                } else if !ClipboardManager.copyFiles(currentURLs).isEmpty {
+                    copyFlashCounter += 1
+                } else {
+                    errorFlashCounter += 1
+                }
+            } else if !lastTranscript.isEmpty {
                 ClipboardManager.copyText(lastTranscript)
                 copyFlashCounter += 1
             } else {
@@ -285,7 +331,7 @@ final class AppController: ObservableObject {
         }
 
         syncServer.onReceiveSession = { [weak self] data in
-            guard let self else { return (false, "", "Labor", "", "") }
+            guard let self else { return (false, "", "Meeting", "", "") }
             return await self.handleIncomingPhoneSession(data)
         }
 
@@ -407,25 +453,18 @@ final class AppController: ObservableObject {
             let audioChunksBase64: [String]?
         }
         guard let req = try? JSONDecoder().decode(SessionPayload.self, from: data) else {
-            return (false, "", "Labor", "", "")
+            return (false, "", "Meeting", "", "")
         }
 
         idleUnloadTask?.cancel()
         let sessionIDKey = req.id ?? ""
         var tempCleanupDirs: [URL] = []
-        defer {
-            for dir in tempCleanupDirs {
-                try? FileManager.default.removeItem(at: dir)
-            }
-            if !sessionIDKey.isEmpty {
-                pendingSessionChunks.removeValue(forKey: sessionIDKey)
-            }
-        }
 
         var audioChunkURLs: [URL] = []
         if !sessionIDKey.isEmpty, let staged = pendingSessionChunks[sessionIDKey] {
             let sortedPairs = staged.sorted { $0.key < $1.key }
             audioChunkURLs = sortedPairs.map(\.value)
+            pendingSessionChunks.removeValue(forKey: sessionIDKey)
             if let firstDir = audioChunkURLs.first?.deletingLastPathComponent() {
                 tempCleanupDirs.append(firstDir)
             }
@@ -444,8 +483,62 @@ final class AppController: ObservableObject {
             }
         }
 
-        var transcript = (req.fullTranscript ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        var measuredDuration = req.duration ?? 0
+        let titleBase = (req.title?.isEmpty == false) ? req.title! : "iPhone Sitzung"
+        let requestedKind: StudySessionKind = (req.kind?.lowercased().contains("vorlesung") == true) ? .vorlesung : .meeting
+
+        // For multi-hour sessions (> 3 chunks), return immediately so iPhone HTTP never times out,
+        // and finish full Gemma 4 transcription + Lab report asynchronously on the Mac!
+        if audioChunkURLs.count > 3 {
+            let capturedChunks = audioChunkURLs
+            let capturedDirs = tempCleanupDirs
+            let capturedDuration = req.duration ?? Double(audioChunkURLs.count) * 180.0
+            let capturedFallback = req.reportMarkdown ?? ""
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                defer {
+                    for dir in capturedDirs {
+                        try? FileManager.default.removeItem(at: dir)
+                    }
+                }
+                _ = await self.processIncomingSessionChunksAndSave(
+                    audioChunkURLs: capturedChunks,
+                    titleBase: titleBase,
+                    requestedKind: requestedKind,
+                    duration: capturedDuration,
+                    rawTranscript: req.fullTranscript ?? "",
+                    fallbackReport: capturedFallback
+                )
+            }
+            let queuedMsg = "Wird auf dem Mac ausgewertet (\(audioChunkURLs.count) Audio-Blöcke)…"
+            setBanner("Empfangen: „\(titleBase)“ (\(audioChunkURLs.count) Blöcke) – Auswertung läuft auf Mac…")
+            return (true, titleBase, requestedKind.rawValue, queuedMsg, "")
+        }
+
+        defer {
+            for dir in tempCleanupDirs {
+                try? FileManager.default.removeItem(at: dir)
+            }
+        }
+        return await processIncomingSessionChunksAndSave(
+            audioChunkURLs: audioChunkURLs,
+            titleBase: titleBase,
+            requestedKind: requestedKind,
+            duration: req.duration ?? 0,
+            rawTranscript: req.fullTranscript ?? "",
+            fallbackReport: req.reportMarkdown ?? ""
+        )
+    }
+
+    private func processIncomingSessionChunksAndSave(
+        audioChunkURLs: [URL],
+        titleBase: String,
+        requestedKind: StudySessionKind,
+        duration initialDuration: Double,
+        rawTranscript: String,
+        fallbackReport rawFallback: String
+    ) async -> (ok: Bool, title: String, category: String, reportMarkdown: String, fullTranscript: String) {
+        var transcript = rawTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+        var measuredDuration = initialDuration
         let hints = memoryStore.transcriptionHints()
 
         // Mac-First heavy lifting: transcribe uploaded .m4a chunks cleanly via Gemma 4 on Mac!
@@ -459,7 +552,10 @@ final class AppController: ObservableObject {
             var offsetSeconds: Double = 0
             var totalAudioDuration: Double = 0
 
-            for chunkURL in audioChunkURLs {
+            for (idx, chunkURL) in audioChunkURLs.enumerated() {
+                if audioChunkURLs.count > 1 {
+                    setBanner("Transkribiere Block \(idx + 1) / \(audioChunkURLs.count)…")
+                }
                 if ollamaReady, let loaded = try? AudioRecorder.loadWAVChunksFromAudioFile(chunkURL) {
                     totalAudioDuration += loaded.duration
                     if let chunkText = try? await transcriber.transcribe(
@@ -475,6 +571,8 @@ final class AppController: ObservableObject {
                         transcribedParts.append(String(format: "[%02d:%02d] %@", m, s, chunkText))
                     }
                     offsetSeconds += loaded.duration
+                } else {
+                    offsetSeconds += 180
                 }
             }
 
@@ -492,25 +590,22 @@ final class AppController: ObservableObject {
             isAnalyzingRecords = false
         }
 
-        let fallbackReport = (req.reportMarkdown ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let fallbackReport = rawFallback.trimmingCharacters(in: .whitespacesAndNewlines)
         let combined = transcript.isEmpty ? fallbackReport : transcript
         guard !combined.isEmpty else {
-            return (false, "", "Labor", "", "")
+            return (false, "", "Meeting", "", "")
         }
 
-        let titleBase = (req.title?.isEmpty == false) ? req.title! : "iPhone Sitzung"
         let duration = measuredDuration
         let record = recordsStore.addAutoTranscript(
             text: combined,
             model: audioChunkURLs.isEmpty ? "iPhone Sync" : "iPhone Audio → \(settings.selectedModel)",
             durationSeconds: duration,
-            attachments: ["iPhone (\(req.kind ?? "Labor"))"]
+            attachments: ["iPhone (\(requestedKind.rawValue))"]
         )
         _ = recordsStore.markSavedExplicitly(id: record.id)
         lastRecordID = record.id
 
-        let requestedKind: StudySessionKind = (req.kind?.lowercased().contains("vorlesung") == true) ? .vorlesung
-            : ((req.kind?.lowercased().contains("meeting") == true) ? .meeting : .labor)
         var finalCat = requestedKind.rawValue
         var finalTitle = titleBase
         var finalReport = fallbackReport.isEmpty ? combined : fallbackReport
@@ -536,7 +631,7 @@ final class AppController: ObservableObject {
             finalReport = analysis.summary
             clipboardText = analysis.summary
 
-            // Guarantee session lands in Meetings & Vorlesungen & Labor even if LLM omitted sessionKind
+            // Guarantee session lands in Meetings & Vorlesungen even if LLM omitted sessionKind
             if analysis.sessionKind == nil {
                 memoryStore.addOrUpdateSession(StudyOrMeetingSession(
                     title: finalTitle,
@@ -549,14 +644,6 @@ final class AppController: ObservableObject {
                     sourceRecordID: record.id
                 ))
             }
-
-            if resolvedKind == .labor || finalCat.localizedCaseInsensitiveContains("labor") {
-                if let labMD = try? await intelligence.generateLabReport(title: finalTitle, transcript: combined, model: settings.selectedModel, baseURL: settings.ollamaBaseURL) {
-                    _ = recordsStore.saveLabReportMarkdown(title: finalTitle, reportMarkdown: labMD, fullTranscript: combined)
-                    finalReport = labMD
-                    clipboardText = labMD
-                }
-            }
             scheduleIdleModelUnload()
         } else {
             memoryStore.addOrUpdateSession(StudyOrMeetingSession(
@@ -567,9 +654,6 @@ final class AppController: ObservableObject {
                 rawTranscript: combined,
                 sourceRecordID: record.id
             ))
-            if requestedKind == .labor {
-                _ = recordsStore.saveLabReportMarkdown(title: titleBase, reportMarkdown: finalReport, fullTranscript: combined)
-            }
         }
 
         stagedAttachments = []
@@ -624,7 +708,7 @@ final class AppController: ObservableObject {
         let downloadsURL = fm.homeDirectoryForCurrentUser.appendingPathComponent("Downloads", isDirectory: true)
         guard let entries = try? fm.contentsOfDirectory(
             at: downloadsURL,
-            includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey],
+            includingPropertiesForKeys: [.addedToDirectoryDateKey, .contentModificationDateKey, .isRegularFileKey],
             options: [.skipsHiddenFiles]
         ) else { return }
 
@@ -632,16 +716,20 @@ final class AppController: ObservableObject {
         var imported = Set(UserDefaults.standard.stringArray(forKey: importedKey) ?? [])
         let now = Date()
 
-        // Find freshly AirDropped SpeakEasy session reports (within last 60s)
+        func effectiveDropDate(_ url: URL) -> Date? {
+            let vals = try? url.resourceValues(forKeys: [.addedToDirectoryDateKey, .contentModificationDateKey, .isRegularFileKey])
+            guard vals?.isRegularFile == true else { return nil }
+            return vals?.addedToDirectoryDate ?? vals?.contentModificationDate
+        }
+
+        // Find freshly AirDropped SpeakEasy session reports (using addedToDirectoryDate because AirDrop preserves old recording mtime!)
         let mdCandidates = entries.filter { url in
             let name = url.lastPathComponent
             let isSpeakEasyDoc = url.pathExtension.lowercased() == "md" &&
-                (name.hasPrefix("Labor_") || name.hasPrefix("Vorlesung_") || name.hasPrefix("Meeting_"))
-            guard isSpeakEasyDoc else { return false }
-            let vals = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey])
-            guard vals?.isRegularFile == true, let mod = vals?.contentModificationDate else { return false }
-            guard abs(now.timeIntervalSince(mod)) < 60 else { return false }
-            let sig = "\(name)|\(Int(mod.timeIntervalSince1970))"
+                (name.hasPrefix("Vorlesung_") || name.hasPrefix("Meeting_"))
+            guard isSpeakEasyDoc, let dropDate = effectiveDropDate(url) else { return false }
+            guard abs(now.timeIntervalSince(dropDate)) < 90 else { return false }
+            let sig = "\(name)|\(Int(dropDate.timeIntervalSince1970))"
             guard !imported.contains(sig),
                   let head = try? String(contentsOf: url, encoding: .utf8),
                   head.contains("## Vollständiges Wortprotokoll") else {
@@ -650,25 +738,36 @@ final class AppController: ObservableObject {
             return true
         }
 
-        guard let docURL = mdCandidates.first else { return }
-        let modDate = (try? docURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? now
-        imported.insert("\(docURL.lastPathComponent)|\(Int(modDate.timeIntervalSince1970))")
+        guard let docURL = mdCandidates.first, let docDropDate = effectiveDropDate(docURL) else { return }
+        imported.insert("\(docURL.lastPathComponent)|\(Int(docDropDate.timeIntervalSince1970))")
 
-        // Gather matching AirDropped chunk_*.m4a / Volltext.txt modified within +-90s of the .md file
+        // Gather sibling chunk_*.m4a / volltext*.txt AirDropped in the same batch (+-120s of dropDate)
         var bundleURLs: [URL] = [docURL]
         for url in entries where url != docURL {
             let name = url.lastPathComponent.lowercased()
-            let isSibling = (name.hasPrefix("chunk_") && url.pathExtension.lowercased() == "m4a") || name == "volltext.txt"
+            let ext = url.pathExtension.lowercased()
+            let isSibling = (name.hasPrefix("chunk_") && ["m4a", "wav", "mp3", "caf", "aac"].contains(ext))
+                || (name.hasPrefix("volltext") && ext == "txt")
             guard isSibling,
-                  let mod = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
-                  abs(mod.timeIntervalSince(modDate)) < 90 else {
+                  let dropDate = effectiveDropDate(url),
+                  abs(dropDate.timeIntervalSince(docDropDate)) < 120 else {
                 continue
             }
             bundleURLs.append(url)
-            imported.insert("\(url.lastPathComponent)|\(Int(mod.timeIntervalSince1970))")
+            imported.insert("\(url.lastPathComponent)|\(Int(dropDate.timeIntervalSince1970))")
         }
 
-        UserDefaults.standard.set(Array(imported.suffix(100)), forKey: importedKey)
+        // Skip empty un-transcribed placeholder .md stubs if no .m4a chunks arrived alongside them
+        let hasAudio = bundleURLs.contains { ["m4a", "wav", "mp3", "caf", "aac"].contains($0.pathExtension.lowercased()) }
+        if !hasAudio, let mdText = try? String(contentsOf: docURL, encoding: .utf8),
+           let range = mdText.range(of: "## Vollständiges Wortprotokoll") {
+            let bodyAfterHeading = mdText[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+            if bodyAfterHeading.isEmpty {
+                return
+            }
+        }
+
+        UserDefaults.standard.set(Array(imported.suffix(200)), forKey: importedKey)
         await importDroppedSessionFiles(bundleURLs)
     }
 
@@ -767,6 +866,15 @@ final class AppController: ObservableObject {
         }
     }
 
+    private static func numericChunkSortOrder(_ url: URL) -> (Int, String) {
+        let base = url.deletingPathExtension().lastPathComponent
+        if let match = base.range(of: #"chunk_(\d+)"#, options: .regularExpression),
+           let num = Int(base[match].replacingOccurrences(of: "chunk_", with: "")) {
+            return (num, base)
+        }
+        return (Int.max, base)
+    }
+
     func importDroppedSessionFiles(_ urls: [URL]) async {
         let ready = await transcriber.ensureOllamaRunning(baseURL: settings.ollamaBaseURL, autoStart: settings.autoStartOllama)
         guard ready else {
@@ -785,7 +893,7 @@ final class AppController: ObservableObject {
             let audioExts: Set<String> = ["m4a", "wav", "mp3", "caf", "aac"]
             let textURLs = urls.filter { ["txt", "md"].contains($0.pathExtension.lowercased()) }
             let audioURLs = urls.filter { audioExts.contains($0.pathExtension.lowercased()) }
-                .sorted { $0.lastPathComponent < $1.lastPathComponent }
+                .sorted { Self.numericChunkSortOrder($0) < Self.numericChunkSortOrder($1) }
 
             // Prefer full text / markdown already transcribed on iPhone if present alongside audio
             let sortedTexts = textURLs.sorted { a, b in
@@ -797,31 +905,36 @@ final class AppController: ObservableObject {
 
             var combinedText = ""
             var totalDuration: Double = 0
-            let titleBase = (sortedTexts.first ?? audioURLs.first ?? urls.first)?
-                .deletingPathExtension().lastPathComponent
-                .replacingOccurrences(of: "Laborbericht_", with: "") ?? "Importierte Aufnahme"
 
             if !audioURLs.isEmpty {
                 let hints = memoryStore.transcriptionHints()
                 var transcriptParts: [String] = []
                 var offsetSeconds: Double = 0
-                for audioURL in audioURLs {
-                    let loaded = try AudioRecorder.loadWAVChunksFromAudioFile(audioURL)
-                    totalDuration += loaded.duration
-                    let chunkText = try await transcriber.transcribe(
-                        wavChunks: loaded.wavChunks,
-                        model: settings.selectedModel,
-                        baseURL: settings.ollamaBaseURL,
-                        autoStartOllama: settings.autoStartOllama,
-                        vocabularyTerms: hints.terms,
-                        aliasMap: hints.aliases
-                    )
-                    if !chunkText.isEmpty {
-                        let m = Int(offsetSeconds) / 60
-                        let s = Int(offsetSeconds) % 60
-                        transcriptParts.append(String(format: "[%02d:%02d] %@", m, s, chunkText))
+                for (idx, audioURL) in audioURLs.enumerated() {
+                    if audioURLs.count > 1 {
+                        setBanner("Transkribiere Block \(idx + 1) / \(audioURLs.count)…")
                     }
-                    offsetSeconds += loaded.duration
+                    do {
+                        let loaded = try AudioRecorder.loadWAVChunksFromAudioFile(audioURL)
+                        totalDuration += loaded.duration
+                        if let chunkText = try? await transcriber.transcribe(
+                            wavChunks: loaded.wavChunks,
+                            model: settings.selectedModel,
+                            baseURL: settings.ollamaBaseURL,
+                            autoStartOllama: settings.autoStartOllama,
+                            vocabularyTerms: hints.terms,
+                            aliasMap: hints.aliases
+                        ), !chunkText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            let m = Int(offsetSeconds) / 60
+                            let s = Int(offsetSeconds) % 60
+                            transcriptParts.append(String(format: "[%02d:%02d] %@", m, s, chunkText))
+                        }
+                        offsetSeconds += loaded.duration
+                    } catch {
+                        // Do not abort multi-hour sessions if one pause chunk is silent
+                        offsetSeconds += 180
+                        continue
+                    }
                 }
                 combinedText = transcriptParts.joined(separator: "\n")
             } else if !sortedTexts.isEmpty {
@@ -864,38 +977,8 @@ final class AppController: ObservableObject {
                 timestamp: record.createdAt
             )
 
-            // If recognized as a Lab Report (or filename hints Lab), generate full Lab Protocol Markdown
-            var clipboardOutput = analysis.summary
-            let looksLikeLab = analysis.sessionKind == .labor
-                || analysis.category.localizedCaseInsensitiveContains("labor")
-                || titleBase.localizedCaseInsensitiveContains("labor")
-            if looksLikeLab {
-                let labMarkdown = try await intelligence.generateLabReport(
-                    title: analysis.title.isEmpty ? titleBase : analysis.title,
-                    transcript: combinedText,
-                    model: settings.selectedModel,
-                    baseURL: settings.ollamaBaseURL
-                )
-                _ = recordsStore.saveLabReportMarkdown(
-                    title: analysis.title.isEmpty ? titleBase : analysis.title,
-                    reportMarkdown: labMarkdown,
-                    fullTranscript: combinedText
-                )
-                clipboardOutput = labMarkdown
-                // Also ensure it is stored under Sitzungen (Labor) even if not tagged by analyzer
-                if analysis.sessionKind == nil {
-                    memoryStore.addOrUpdateSession(StudyOrMeetingSession(
-                        title: analysis.title,
-                        kind: .labor,
-                        durationSeconds: totalDuration,
-                        summary: analysis.summary,
-                        keyPoints: analysis.sessionKeyPoints,
-                        actionItems: analysis.sessionActionItems,
-                        rawTranscript: combinedText,
-                        sourceRecordID: record.id
-                    ))
-                }
-            }
+            // Keep standard concise analysis summary for clipboard (Labor report generation disabled)
+            let clipboardOutput = analysis.summary
 
             lastTranscript = clipboardOutput
             hasActiveTranscriptForMerge = true
@@ -915,55 +998,87 @@ final class AppController: ObservableObject {
     }
 
     func stageDroppedOrPickedFiles(_ urls: [URL]) {
-        let names = ClipboardManager.copyFiles(urls)
-        guard !names.isEmpty else {
+        var newNames: [String] = []
+        var newPaths: [String] = []
+        for url in urls where FileManager.default.fileExists(atPath: url.path) {
+            if ClipboardManager.isImageFile(url), let img = NSImage(contentsOf: url),
+               let saved = recordsStore.saveImageAttachment(img, preferredName: url.lastPathComponent) {
+                newNames.append(url.lastPathComponent)
+                newPaths.append(saved)
+            } else {
+                newNames.append(url.lastPathComponent)
+                newPaths.append(url.path)
+            }
+        }
+        guard !newPaths.isEmpty else {
             errorFlashCounter += 1
             return
         }
-        stagedAttachments = names
-        var persistedPaths: [String] = []
-        for url in urls {
-            if ClipboardManager.isImageFile(url), let img = NSImage(contentsOf: url),
-               let saved = recordsStore.saveImageAttachment(img, preferredName: url.lastPathComponent) {
-                persistedPaths.append(saved)
-            } else if FileManager.default.fileExists(atPath: url.path) {
-                persistedPaths.append(url.path)
-            }
-        }
-        stagedAttachmentPaths = persistedPaths
-        stagedSinceLastTranscription = true
+        appendStagedEntries(names: newNames, paths: newPaths)
+    }
 
-        if hasActiveTranscriptForMerge, !lastTranscript.isEmpty {
-            activePayload = .merged(text: lastTranscript, paths: persistedPaths)
-            if let recordID = lastRecordID {
-                recordsStore.attachFiles(to: recordID, attachments: names, attachmentPaths: persistedPaths)
+    func stageDroppedImages(_ images: [NSImage], baseName: String = "Bild") {
+        var newNames: [String] = []
+        var newPaths: [String] = []
+        for (idx, image) in images.enumerated() {
+            let label = images.count > 1 ? "\(baseName)_\(idx + 1)" : baseName
+            if let savedPath = recordsStore.saveImageAttachment(image, preferredName: label) {
+                newNames.append(label)
+                newPaths.append(savedPath)
             }
-        } else {
-            activePayload = .files(urls)
         }
-        uploadFlashCounter += 1
-        if phase == .idle {
-            phase = .readyToCopy
+        if newPaths.isEmpty, let first = images.first {
+            // In-memory fallback if image persistence failed
+            ClipboardManager.copyImage(first)
+            stagedAttachments.append(baseName)
+            stagedSinceLastTranscription = true
+            activePayload = .image(first)
+            uploadFlashCounter += 1
+            if phase == .idle {
+                phase = .readyToCopy
+            }
+            return
         }
+        appendStagedEntries(names: newNames, paths: newPaths)
     }
 
     func stageDroppedImage(_ image: NSImage, displayName: String = "Bild") {
-        ClipboardManager.copyImage(image)
-        stagedAttachments = [displayName]
-        if let savedPath = recordsStore.saveImageAttachment(image, preferredName: displayName) {
-            stagedAttachmentPaths = [savedPath]
+        stageDroppedImages([image], baseName: displayName)
+    }
+
+    func clearStagedAttachments() {
+        stagedAttachments = []
+        stagedAttachmentPaths = []
+        stagedSinceLastTranscription = false
+        if !lastTranscript.isEmpty {
+            activePayload = .transcript(lastTranscript)
         } else {
-            stagedAttachmentPaths = []
+            activePayload = .none
+            if phase == .readyToCopy {
+                phase = .idle
+            }
+        }
+    }
+
+    private func appendStagedEntries(names: [String], paths: [String]) {
+        for (name, path) in zip(names, paths) {
+            if !stagedAttachmentPaths.contains(path) {
+                stagedAttachments.append(name)
+                stagedAttachmentPaths.append(path)
+            }
         }
         stagedSinceLastTranscription = true
 
-        if hasActiveTranscriptForMerge, !lastTranscript.isEmpty, !stagedAttachmentPaths.isEmpty {
+        let allURLs = stagedAttachmentPaths.map { URL(fileURLWithPath: $0) }
+        if hasActiveTranscriptForMerge, !lastTranscript.isEmpty {
             activePayload = .merged(text: lastTranscript, paths: stagedAttachmentPaths)
+            ClipboardManager.copyMerged(text: lastTranscript, attachmentPaths: stagedAttachmentPaths)
             if let recordID = lastRecordID {
-                recordsStore.attachFiles(to: recordID, attachments: stagedAttachments, attachmentPaths: stagedAttachmentPaths)
+                recordsStore.attachFiles(to: recordID, attachments: names, attachmentPaths: paths)
             }
         } else {
-            activePayload = .image(image)
+            activePayload = .files(allURLs)
+            _ = ClipboardManager.copyFiles(allURLs)
         }
         uploadFlashCounter += 1
         if phase == .idle {
@@ -1145,7 +1260,7 @@ final class AppController: ObservableObject {
         }
     }
 
-    func importLabFileAndProcess(_ url: URL) async {
+    func importSessionFileAndProcess(_ url: URL) async {
         let ready = await transcriber.ensureOllamaRunning(baseURL: settings.ollamaBaseURL, autoStart: settings.autoStartOllama)
         guard ready else {
             setBanner("Ollama ist nicht erreichbar.")
@@ -1164,7 +1279,7 @@ final class AppController: ObservableObject {
             if ["txt", "md", "json"].contains(ext) {
                 fullText = try String(contentsOf: url, encoding: .utf8)
                 duration = 0
-                setBanner("Erstelle Laborbericht aus „\(titleBase)“…")
+                setBanner("Werte „\(titleBase)“ aus…")
             } else {
                 setBanner("Transkribiere Audio-Datei „\(url.lastPathComponent)“…")
                 let loaded = try AudioRecorder.loadWAVChunksFromAudioFile(url)
@@ -1177,28 +1292,16 @@ final class AppController: ObservableObject {
                 )
             }
 
-            let report = try await intelligence.generateLabReport(
-                title: titleBase,
-                transcript: fullText,
-                model: settings.selectedModel,
-                baseURL: settings.ollamaBaseURL
-            )
-            let savedURL = recordsStore.saveLabReportMarkdown(
-                title: titleBase,
-                reportMarkdown: report,
-                fullTranscript: fullText
-            )
             let rec = recordsStore.addAutoTranscript(
                 text: fullText,
                 model: settings.selectedModel,
                 durationSeconds: duration,
-                attachments: [savedURL.lastPathComponent],
-                attachmentPaths: [savedURL.path]
+                attachments: [url.lastPathComponent],
+                attachmentPaths: []
             )
             _ = recordsStore.markSavedExplicitly(id: rec.id)
             await analyzeRecord(id: rec.id)
-            setBanner("Laborbericht gespeichert: \(savedURL.lastPathComponent) ✓")
-            NSWorkspace.shared.open(savedURL)
+            setBanner("Aufnahme ausgewertet & gespeichert: \(titleBase) ✓")
         } catch {
             setBanner("Import fehlgeschlagen: \(error.localizedDescription)")
         }

@@ -39,7 +39,7 @@ struct SpeakEasyQuickWidgetView: View {
     @Environment(\.widgetFamily) var family
 
     private var isQuickActive: Bool { entry.activeIconName == "mic.fill" }
-    private var isLabActive: Bool { entry.activeIconName == "flask.fill" }
+    private var isLabActive: Bool { entry.activeIconName == "person.2.fill" || entry.activeIconName == "flask.fill" }
 
     private var widgetGradient: LinearGradient {
         LinearGradient(
@@ -155,7 +155,7 @@ struct SpeakEasyQuickWidgetView: View {
             Circle()
                 .fill(isLabActive ? Color.black : .white.opacity(0.20))
                 .frame(width: 64, height: 64)
-            Image(systemName: isLabActive ? "stop.fill" : "flask.fill")
+            Image(systemName: isLabActive ? "stop.fill" : "person.2.fill")
                 .font(.system(size: isLabActive ? 26 : 28, weight: .bold))
                 .foregroundStyle(.white)
             if isLabActive {
@@ -177,7 +177,7 @@ struct SpeakEasyQuickWidget: Widget {
             SpeakEasyQuickWidgetView(entry: entry)
         }
         .configurationDisplayName("SpeakEasy")
-        .description("Mikrofon (Schnelldiktat) oder Reagenzglas (Labor / Vorlesung / Meeting) direkt starten.")
+        .description("Mikrofon (Schnelldiktat) oder Meeting / Vorlesung direkt starten.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -350,11 +350,11 @@ struct SpeakEasyLabControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.fs.speakeasy.control.lab") {
             ControlWidgetButton(action: ToggleLabRecordingIntent()) {
-                Label("Labor / Meeting", systemImage: "flask.fill")
+                Label("Meeting / Vorlesung", systemImage: "person.2.fill")
             }
         }
-        .displayName("SpeakEasy Labor / Meeting")
-        .description("Startet oder stoppt Labor / Meeting Aufnahme.")
+        .displayName("SpeakEasy Meeting / Vorlesung")
+        .description("Startet oder stoppt Meeting / Vorlesung Aufnahme.")
     }
 }
 

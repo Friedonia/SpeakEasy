@@ -88,7 +88,7 @@ private struct RecordDashboardView: View {
 
                 Picker("Modus", selection: $controller.selectedMode) {
                     Text("Diktat").tag(RecordingMode.quickDictate)
-                    Text("Labor / Meeting").tag(RecordingMode.labPractical)
+                    Text("Meeting / Vorlesung").tag(RecordingMode.labPractical)
                 }
                 .pickerStyle(.segmented)
                 .disabled(controller.recorder.isRecording)
@@ -144,7 +144,7 @@ private struct RecordDashboardView: View {
                                 )
                                 .scaleEffect(isActivelyRecording ? (isBreathing ? 1.045 : 0.985) : 1.0)
 
-                            Image(systemName: controller.recorder.isRecording ? "stop.fill" : (isLongMode ? "flask.fill" : "mic.fill"))
+                            Image(systemName: controller.recorder.isRecording ? "stop.fill" : (isLongMode ? "person.2.fill" : "mic.fill"))
                                 .font(.system(size: 50, weight: .semibold))
                                 .foregroundStyle(.white)
                         }
@@ -284,7 +284,7 @@ private struct ReportsFeedView: View {
                     ContentUnavailableView(
                         "Noch keine Aufnahmen",
                         systemImage: "tray",
-                        description: Text("Alle Diktate, Laborberichte, Vorlesungen & Meetings erscheinen hier – und übertragen sich automatisch an dein MacBook.")
+                        description: Text("Alle Diktate, Meetings & Vorlesungen erscheinen hier – und übertragen sich automatisch an dein MacBook.")
                     )
                 } else {
                     List {
@@ -297,14 +297,14 @@ private struct ReportsFeedView: View {
                         }
 
                         if !controller.storage.labSessions.isEmpty {
-                            Section("Laborberichte, Vorlesungen & Meetings") {
+                            Section("Meetings & Vorlesungen") {
                                 ForEach(controller.storage.labSessions) { session in
                                     NavigationLink {
                                         SessionDetailView(session: session)
                                     } label: {
                                         VStack(alignment: .leading, spacing: 5) {
                                             HStack {
-                                                Text(session.kind.rawValue)
+                                                Text(session.kind.displayName)
                                                     .font(.caption2.weight(.bold))
                                                     .padding(.horizontal, 7)
                                                     .padding(.vertical, 2)
@@ -486,7 +486,7 @@ private struct MacSyncView: View {
                 }
 
                 Section("Energie-Modus & Geteiltes Clipboard") {
-                    Text("Aufnahmen laufen extrem akkuschonend auf dem iPhone (ohne KI/SFSpeech-Dauerlast). Die gesamte Gemma 4 Transkription, Laborberichte, Kategorisierung & das geteilte Clipboard passieren automatisch auf deinem MacBook im WLAN.")
+                    Text("Aufnahmen laufen extrem akkuschonend auf dem iPhone (ohne KI/SFSpeech-Dauerlast). Die gesamte Gemma 4 Transkription, Meeting-Protokolle, Kategorisierung & das geteilte Clipboard passieren automatisch auf deinem MacBook im WLAN.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

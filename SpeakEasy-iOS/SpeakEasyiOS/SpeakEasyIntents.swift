@@ -17,7 +17,7 @@ struct SpeakEasyRecordingAttributes: ActivityAttributes {
     var sessionID: String
 }
 
-/// Pauses or resumes an active Labor / Vorlesung / Meeting recording from the Lock Screen Live Activity.
+/// Pauses or resumes an active Meeting / Vorlesung recording from the Lock Screen Live Activity.
 struct TogglePauseRecordingIntent: AudioRecordingIntent, LiveActivityIntent {
     static let title: LocalizedStringResource = "Aufnahme pausieren oder fortsetzen"
 
@@ -50,9 +50,9 @@ struct ToggleQuickDictateIntent: AudioRecordingIntent, LiveActivityIntent {
     }
 }
 
-/// Starts or stops long Labor / Vorlesung / Meeting recording directly from the widget or Live Activity.
+/// Starts or stops long Meeting / Vorlesung recording directly from the widget or Live Activity.
 struct ToggleLabRecordingIntent: AudioRecordingIntent, LiveActivityIntent {
-    static let title: LocalizedStringResource = "Labor / Vorlesung / Meeting starten oder stoppen"
+    static let title: LocalizedStringResource = "Meeting / Vorlesung starten oder stoppen"
     static let description = IntentDescription("Startet oder stoppt die Langzeitaufnahme direkt über das Widget.")
 
     @available(iOS 26.0, *)

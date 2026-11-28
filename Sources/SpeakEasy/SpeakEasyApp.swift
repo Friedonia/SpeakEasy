@@ -141,8 +141,8 @@ final class DroppableHostingView<Content: View>: NSHostingView<Content> {
 
         // 3. Handle direct image objects or raw PNG/TIFF data
         if let images = pb.readObjects(forClasses: [NSImage.self]) as? [NSImage],
-           let firstImage = images.first {
-            controller.stageDroppedImage(firstImage)
+           !images.isEmpty {
+            controller.stageDroppedImages(images)
             return true
         }
 
@@ -186,8 +186,8 @@ final class DroppableHostingView<Content: View>: NSHostingView<Content> {
             controller.stageDroppedOrPickedFiles(urls)
             return
         }
-        if let images = pb.readObjects(forClasses: [NSImage.self]) as? [NSImage], let img = images.first {
-            controller.stageDroppedImage(img)
+        if let images = pb.readObjects(forClasses: [NSImage.self]) as? [NSImage], !images.isEmpty {
+            controller.stageDroppedImages(images)
             return
         }
         if let pngData = pb.data(forType: .png), let img = NSImage(data: pngData) {
@@ -656,9 +656,13 @@ final class SpeakEasyAppDelegate: NSObject, NSApplicationDelegate, NSWindowDeleg
         rollupNowItem.target = self
         recordsMenu.addItem(rollupNowItem)
 
-        let importLabItem = NSMenuItem(title: "iPhone-Audio / Laborbericht importieren…", action: #selector(importLabAudioAction), keyEquivalent: "")
-        importLabItem.target = self
-        recordsMenu.addItem(importLabItem)
+        let importSessionItem = NSMenuItem(title: "iPhone-Audio / Meeting importieren…", action: #selector(importSessionAudioAction), keyEquivalent: "")
+        importSessionItem.target = self
+        recordsMenu.addItem(importSessionItem)
+
+        let clearStageItem = NSMenuItem(title: "Abgelegte Fotos / Dateien leeren", action: #selector(clearStagedAttachmentsAction), keyEquivalent: "")
+        clearStageItem.target = self
+        recordsMenu.addItem(clearStageItem)
 
         let openTxtItem = NSMenuItem(title: "Heutige records.txt öffnen", action: #selector(openRecordsTextFile), keyEquivalent: "O")
         openTxtItem.keyEquivalentModifierMask = [.command, .shift]
@@ -855,17 +859,21 @@ final class SpeakEasyAppDelegate: NSObject, NSApplicationDelegate, NSWindowDeleg
         }
     }
 
-    @objc private func importLabAudioAction() {
+    @objc private func clearStagedAttachmentsAction() {
+        controller.clearStagedAttachments()
+    }
+
+    @objc private func importSessionAudioAction() {
         openRecordsSection(.verlauf)
         let panel = NSOpenPanel()
-        panel.title = "iPhone Labor-Audio (.m4a/.wav) oder Protokoll (.txt/.md) importieren"
+        panel.title = "iPhone Meeting-/Vorlesungs-Audio (.m4a/.wav) oder Protokoll (.txt/.md) importieren"
         panel.prompt = "Mit Gemma auswerten"
         panel.allowsMultipleSelection = false
         panel.canChooseFiles = true
         panel.allowedContentTypes = [.audio, .mpeg4Audio, .wav, .mp3, .plainText]
         if panel.runModal() == .OK, let url = panel.url {
             Task {
-                await controller.importLabFileAndProcess(url)
+                await controller.importSessionFileAndProcess(url)
             }
         }
     }

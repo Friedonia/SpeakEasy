@@ -55,35 +55,58 @@ final class iOSStorageManager: ObservableObject {
         persist()
     }
 
-    func purgeAlreadyTranscribedAudioFiles() {
-        for note in quickNotes where note.syncedToMac || (!note.text.isEmpty && !note.text.hasPrefix("(Audio wartet")) {
-            if note.audioRelativePath != nil {
-                purgeAudioForQuickNote(id: note.id)
-            }
-        }
-        for session in labSessions where session.syncedToMac || session.isProcessed {
-            if !session.audioChunkRelativePaths.isEmpty {
-                purgeAudioForLabSession(id: session.id)
-            }
-        }
-
-        // Sweep any orphaned .QuickAudio or Laborberichte audio folders not tied to a pending unsynced entry
+    func purgeAlreadyTranscribedAudioFiles(maxAgeSeconds: TimeInterval = 24 * 3600) {
+        let now = Date()
         let fm = FileManager.default
-        let pendingQuickIDs = Set(quickNotes.filter { !$0.syncedToMac }.map { $0.id.uuidString })
-        let quickRoot = documentsURL.appendingPathComponent(".QuickAudio", isDirectory: true)
-        if let quickDirs = try? fm.contentsOfDirectory(at: quickRoot, includingPropertiesForKeys: nil) {
-            for dir in quickDirs where !pendingQuickIDs.contains(dir.lastPathComponent) {
-                try? fm.removeItem(at: dir)
+        let audioExts: Set<String> = ["m4a", "wav", "caf", "aac", "mp3", "mp4"]
+
+        for note in quickNotes {
+            let expired = now.timeIntervalSince(note.createdAt) > maxAgeSeconds
+            let transcribed = note.syncedToMac || (!note.text.isEmpty && !note.text.hasPrefix("(Audio wartet"))
+            if note.audioRelativePath != nil && (transcribed || expired) {
+                purgeAudioForQuickNote(id: note.id)
+                if expired && !transcribed,
+                   let idx = quickNotes.firstIndex(where: { $0.id == note.id }) {
+                    quickNotes[idx].text = "(Audio nach 24h automatisch gelöscht)"
+                    persist()
+                }
+            }
+        }
+        for session in labSessions {
+            let expired = now.timeIntervalSince(session.createdAt) > maxAgeSeconds
+            if !session.audioChunkRelativePaths.isEmpty && (session.syncedToMac || session.isProcessed || expired) {
+                purgeAudioForLabSession(id: session.id)
+                if expired && !session.isProcessed && !session.syncedToMac,
+                   let idx = labSessions.firstIndex(where: { $0.id == session.id }) {
+                    labSessions[idx].summaryReportMarkdown = "Audio nach 24h automatisch gelöscht (Speicherschutz)."
+                    persist()
+                }
             }
         }
 
-        let pendingLabIDs = Set(labSessions.filter { !$0.syncedToMac && !$0.isProcessed }.map { $0.id.uuidString })
-        let audioExts: Set<String> = ["m4a", "wav", "caf", "aac", "mp3", "mp4"]
+        // Sweep any orphaned or >24h audio files inside .QuickAudio or Laborberichte folders
+        let pendingQuickIDs = Set(quickNotes.filter { !$0.syncedToMac && now.timeIntervalSince($0.createdAt) <= maxAgeSeconds }.map { $0.id.uuidString })
+        let quickRoot = documentsURL.appendingPathComponent(".QuickAudio", isDirectory: true)
+        if let quickDirs = try? fm.contentsOfDirectory(at: quickRoot, includingPropertiesForKeys: [.creationDateKey, .contentModificationDateKey]) {
+            for dir in quickDirs {
+                let vals = try? dir.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
+                let dirDate = vals?.contentModificationDate ?? vals?.creationDate ?? now
+                if !pendingQuickIDs.contains(dir.lastPathComponent) || now.timeIntervalSince(dirDate) > maxAgeSeconds {
+                    try? fm.removeItem(at: dir)
+                }
+            }
+        }
+
+        let pendingLabIDs = Set(labSessions.filter { !$0.syncedToMac && !$0.isProcessed && now.timeIntervalSince($0.createdAt) <= maxAgeSeconds }.map { $0.id.uuidString })
         if let labDirs = try? fm.contentsOfDirectory(at: labFolderURL, includingPropertiesForKeys: nil) {
-            for dir in labDirs where !pendingLabIDs.contains(dir.lastPathComponent) {
-                if let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
+            for dir in labDirs {
+                if let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.creationDateKey, .contentModificationDateKey]) {
                     for u in files where audioExts.contains(u.pathExtension.lowercased()) {
-                        try? fm.removeItem(at: u)
+                        let vals = try? u.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
+                        let fDate = vals?.contentModificationDate ?? vals?.creationDate ?? now
+                        if !pendingLabIDs.contains(dir.lastPathComponent) || now.timeIntervalSince(fDate) > maxAgeSeconds {
+                            try? fm.removeItem(at: u)
+                        }
                     }
                 }
             }

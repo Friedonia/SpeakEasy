@@ -67,6 +67,7 @@ final class iOSAppController: ObservableObject {
     func handleScenePhaseChanged(_ phase: ScenePhase) {
         macSync.manualHostPort = macManualHost
         if phase == .active {
+            storage.purgeAlreadyTranscribedAudioFiles()
             recorder.setForegroundMeteringActive(true)
             macSync.startBrowsing(timeoutSeconds: 12.0)
             Task {
@@ -320,7 +321,7 @@ final class iOSAppController: ObservableObject {
             }
 
             let detectedKind = processor.detectSessionKind(in: finalText)
-            let effectiveKind: iOSSessionKind = (detectedKind == .labor && finalText.count < 80 && !finalText.lowercased().contains("labor"))
+            let effectiveKind: iOSSessionKind = (detectedKind == .meeting && finalText.count < 80 && !finalText.lowercased().contains("meeting"))
                 ? .diktat : detectedKind
 
             let note = QuickNote(
@@ -357,16 +358,16 @@ final class iOSAppController: ObservableObject {
         quickFeedbackMessage = "In Zwischenablage kopiert ✓"
     }
 
-    // MARK: - Long Session Mode (Labor / Vorlesung / Meeting)
+    // MARK: - Long Session Mode (Meeting / Vorlesung)
 
     func startLongRecording() async {
         guard !isProcessingSession else { return }
         do {
-            startLiveActivity(modeTitle: "Labor / Meeting", iconName: "flask.fill", isLabMode: true)
+            startLiveActivity(modeTitle: "Meeting / Vorlesung", iconName: "person.2.fill", isLabMode: true)
             try await recorder.start(mode: .labPractical, sessionsRootURL: storage.labFolderURL)
             UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
         } catch {
-            finishLiveActivity(modeTitle: "Labor / Meeting", iconName: "flask.fill", statusText: "Start fehlgeschlagen", isLabMode: true)
+            finishLiveActivity(modeTitle: "Meeting / Vorlesung", iconName: "person.2.fill", statusText: "Start fehlgeschlagen", isLabMode: true)
             errorMessage = error.localizedDescription
         }
     }
@@ -377,8 +378,8 @@ final class iOSAppController: ObservableObject {
             do {
                 try recorder.resume()
                 updateLiveActivity(
-                    modeTitle: "Labor / Meeting",
-                    iconName: "flask.fill",
+                    modeTitle: "Meeting / Vorlesung",
+                    iconName: "person.2.fill",
                     statusText: "Aufnahme läuft",
                     isRecording: true,
                     isPaused: false,
@@ -391,8 +392,8 @@ final class iOSAppController: ObservableObject {
         } else {
             recorder.pause()
             updateLiveActivity(
-                modeTitle: "Labor / Meeting",
-                iconName: "flask.fill",
+                modeTitle: "Meeting / Vorlesung",
+                iconName: "person.2.fill",
                 statusText: "Pausiert",
                 isRecording: true,
                 isPaused: true,
@@ -408,7 +409,7 @@ final class iOSAppController: ObservableObject {
     }
 
     func stopAndProcessLongSession() async {
-        updateLiveActivity(modeTitle: "Labor / Meeting", iconName: "flask.fill", statusText: "Sende ans MacBook…", isRecording: false)
+        updateLiveActivity(modeTitle: "Meeting / Vorlesung", iconName: "person.2.fill", statusText: "Sende ans MacBook…", isRecording: false)
         do {
             let result = try recorder.stop()
             let trimmedTitle = sessionTitleInput.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -419,7 +420,7 @@ final class iOSAppController: ObservableObject {
             var session = LabSession(
                 id: result.sessionID,
                 title: sessionTitle,
-                kind: .labor,
+                kind: .meeting,
                 durationSeconds: result.duration,
                 audioChunkRelativePaths: result.chunkRelativePaths,
                 bookmarkTimestamps: result.bookmarks,
@@ -445,7 +446,7 @@ final class iOSAppController: ObservableObject {
                         sharedLatestText = session.summaryReportMarkdown
                         sharedLatestSource = "iPhone → Mac"
                         quickFeedbackMessage = "Ausgewertet & Audio gelöscht ✓"
-                        finishLiveActivity(modeTitle: "Labor / Meeting", iconName: "flask.fill", statusText: "Auf Mac ausgewertet ✓")
+                        finishLiveActivity(modeTitle: "Meeting / Vorlesung", iconName: "person.2.fill", statusText: "Auf Mac ausgewertet ✓")
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
                         return
                     }
@@ -455,10 +456,10 @@ final class iOSAppController: ObservableObject {
             session.summaryReportMarkdown = "Audio gespeichert (\(result.chunkRelativePaths.count) Blöcke). Wird automatisch ans MacBook übertragen & dort ausgewertet, sobald ihr verbunden seid (danach wird die Audiodatei automatisch gelöscht)."
             storage.updateLabSession(session)
             quickFeedbackMessage = "Audio zwischengespeichert (wartet auf Mac) ✓"
-            finishLiveActivity(modeTitle: "Labor / Meeting", iconName: "flask.fill", statusText: "Audio für Mac gespeichert ✓")
+            finishLiveActivity(modeTitle: "Meeting / Vorlesung", iconName: "person.2.fill", statusText: "Audio für Mac gespeichert ✓")
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         } catch {
-            finishLiveActivity(modeTitle: "Labor / Meeting", iconName: "flask.fill", statusText: "Gestoppt")
+            finishLiveActivity(modeTitle: "Meeting / Vorlesung", iconName: "person.2.fill", statusText: "Gestoppt")
             errorMessage = error.localizedDescription
         }
     }
@@ -513,10 +514,8 @@ final class iOSAppController: ObservableObject {
         let lowerCat = res.category.lowercased()
         if lowerCat.contains("vorlesung") {
             session.kind = .vorlesung
-        } else if lowerCat.contains("meeting") {
+        } else {
             session.kind = .meeting
-        } else if lowerCat.contains("labor") {
-            session.kind = .labor
         }
         if !res.title.isEmpty {
             session.title = res.title

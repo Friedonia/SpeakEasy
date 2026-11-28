@@ -80,6 +80,12 @@ struct LocalIntelligenceService: Sendable {
         Antworte ausschließlich mit einem gültigen JSON-Objekt ohne Markdown-Erklärungen.
         """
 
+        let clippedForAnalysis: String = if text.count > 32_000 {
+            String(text.prefix(18_000)) + "\n\n[...]\n\n" + String(text.suffix(12_000))
+        } else {
+            text
+        }
+
         let userPrompt = """
         Heutiges Bezugsdatum: \(refGerman) (ISO: \(refDay)).
         Bereits vorhandene Kategorien: \(mergedCategories.joined(separator: ", ")).
@@ -88,27 +94,28 @@ struct LocalIntelligenceService: Sendable {
 
         Analysiere folgende Notiz / Aufnahme:
         \"\"\"
-        \(text)
+        \(clippedForAnalysis)
         \"\"\"
 
         Aufgaben:
         1. "title": Kurzer, prägnanter Titel (3–7 Wörter).
         2. "summary": Kompakte Zusammenfassung der Kernaussage in 1–3 klaren Sätzen.
-        3. "category": Passendste Kategorie aus obiger Liste oder neue kurze Kategorie (1–2 Wörter, z. B. "Labor", "Vorlesung", "Meeting").
-        4. "sessionKind": Klassifiziere als "labor" (Laborpraktikum/Versuch/Institut/Protokoll), "vorlesung" (Vorlesung/Seminar/Lernstoff), "meeting" (Meeting/Besprechung/Projekt-Call) oder "diktat" (normale Sprachnotiz/Idee).
-        5. "keyPoints": Wenn "labor", "vorlesung" oder "meeting" (oder ausführlich), Liste der wichtigsten 2–10 Kernpunkte (bei Labor inkl. Institut, Anweisungen, Materialien & Messwerten); sonst [].
+        3. "category": Passendste Kategorie aus obiger Liste oder neue kurze Kategorie (1–2 Wörter, z. B. "Meeting", "Vorlesung", "Alltag").
+        4. "sessionKind": Klassifiziere als "meeting" (Meeting/Besprechung/Projekt-Call), "vorlesung" (Vorlesung/Seminar/Lernstoff) oder "diktat" (normale Sprachnotiz/Idee).
+        5. "keyPoints": Wenn "meeting" oder "vorlesung" (oder ausführlich), Liste der wichtigsten 2–10 Kernpunkte; sonst [].
         6. "actionItems": Konkrete Aufgaben, Betreuer-Anweisungen / To-Dos aus der Aufnahme; sonst [].
         7. "vocabulary": Liste neuer besonderer Jargon-Begriffe, Slang, Orte (z. B. "Boulderhalle"), Fachbegriffe oder Abkürzungen aus dem Text (max. 6, keine Allerweltswörter):
            [{"term": "...", "aliases": ["evtl. falsch gehörte Variante"], "category": "Jargon|Ort|Fachbegriff|Abkürzung", "notes": "kurze Bedeutung"}]
-        8. "people": Liste jeder konkret erwähnten Person (sonst []):
-           - "officialName": Offizieller Vor-/Nachname (z. B. "Alexander", auch wenn primär "Alex" gesagt wurde und du aus "bekannte Personen" oder Kontext "Alexander" weißt).
-           - "nicknames": Spitznamen wie ["Alex"] falls genannt oder bekannt.
-           - "relationship": Beziehungskreis (z. B. "Freundeskreis", "Uni", "Arbeit", "Familie", "Bekannte").
+        8. "people": Liste NUR von Personen, über die konkret persönliche Fakten, Vorlieben, Aufgaben, Beziehungen oder Geburtstage gesprochen wurden (sonst []):
+           - "officialName": Vollständiger Name, sofern bekannt oder eindeutig genannt.
+           - "nicknames": Genannte Spitznamen, sonst [].
+           - "relationship": Beziehungskreis (z. B. "Freundeskreis", "Uni", "Arbeit", "Familie"), sonst "Bekannte".
            - "birthday": Erwähnter Geburtstag/Datum oder null.
-           - "likes": Was die Person geil fand, mag oder begeisterte (z. B. ["Boulderhalle", "Ramen"]), sonst [].
-           - "facts": Wichtige persönliche Infos/Ereignisse, sonst [].
-           - "knows": Wer wen kennt / Verbindungen (z. B. ["kennt Lisa"]), sonst [].
+           - "likes": Konkrete Vorlieben/Interessen dieser Person, sonst [].
+           - "facts": Konkrete persönliche Fakten/Ereignisse über diese Person (erfinde niemals Namen oder Fakten aus Hintergrundrauschen!), sonst [].
+           - "knows": Wer wen kennt, sonst [].
            - "excerpt": Kurze Zusammenfassung der Erwähnung dieser Person.
+           WICHTIG: Bei unklaren/verrauschten Audio-Transkripten oder flüchtigen Hintergrundnamen gib "people": [] zurück.
         9. "reminders": Konkrete Termine/Erinnerungen [{"title", "isoDate": "YYYY-MM-DD", "time": "HH:mm" oder null, "isAllDay": bool, "excerpt"}], sonst [].
 
         Gib exakt dieses JSON zurück:
@@ -149,11 +156,9 @@ struct LocalIntelligenceService: Sendable {
         }
 
         let kindRaw = (parsed.sessionKind ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let sessionKind: StudySessionKind? = if kindRaw.contains("labor") || kindRaw.contains("versuch") || kindRaw.contains("praktikum") {
-            .labor
-        } else if kindRaw.contains("vorlesung") {
+        let sessionKind: StudySessionKind? = if kindRaw.contains("vorlesung") {
             .vorlesung
-        } else if kindRaw.contains("meeting") {
+        } else if kindRaw.contains("meeting") || kindRaw.contains("besprechung") {
             .meeting
         } else {
             nil
@@ -164,7 +169,7 @@ struct LocalIntelligenceService: Sendable {
             guard term.count >= 2 else { return nil }
             return VocabularyExtraction(
                 term: term,
-                aliases: item.aliases ?? [],
+                aliases: item.aliases?.values ?? [],
                 category: (item.category ?? "Jargon").trimmingCharacters(in: .whitespacesAndNewlines),
                 notes: (item.notes ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             )
@@ -172,7 +177,7 @@ struct LocalIntelligenceService: Sendable {
 
         let peopleList: [PersonMentionExtraction] = (parsed.people ?? []).compactMap { item in
             let name = (item.officialName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let nicks = (item.nicknames ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            let nicks = (item.nicknames?.values ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
             guard !name.isEmpty || !nicks.isEmpty else { return nil }
             let effectiveOfficial = name.isEmpty ? nicks[0] : name
             let cleanBday = item.birthday?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -181,9 +186,9 @@ struct LocalIntelligenceService: Sendable {
                 nicknames: nicks,
                 relationship: (item.relationship ?? "Bekannte").trimmingCharacters(in: .whitespacesAndNewlines),
                 birthday: (cleanBday?.isEmpty == false && cleanBday != "null") ? cleanBday : nil,
-                likes: item.likes ?? [],
-                facts: item.facts ?? [],
-                knows: item.knows ?? [],
+                likes: item.likes?.values ?? [],
+                facts: item.facts?.values ?? [],
+                knows: item.knows?.values ?? [],
                 excerpt: (item.excerpt ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             )
         }
@@ -194,8 +199,8 @@ struct LocalIntelligenceService: Sendable {
             category: cleanCategory.isEmpty ? "Sonstiges" : cleanCategory,
             reminders: reminders,
             sessionKind: sessionKind,
-            sessionKeyPoints: (parsed.keyPoints ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty },
-            sessionActionItems: (parsed.actionItems ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty },
+            sessionKeyPoints: (parsed.keyPoints?.values ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty },
+            sessionActionItems: (parsed.actionItems?.values ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty },
             vocabularyCandidates: vocabList,
             peopleMentions: peopleList
         )
@@ -231,8 +236,8 @@ struct LocalIntelligenceService: Sendable {
         let summary = (parsed.summary ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return CondensedSessionResult(
             summary: summary.isEmpty ? session.summary : summary,
-            keyPoints: (parsed.keyPoints ?? []).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
-            actionItems: (parsed.actionItems ?? []).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            keyPoints: (parsed.keyPoints?.values ?? []).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
+            actionItems: (parsed.actionItems?.values ?? []).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         )
     }
 
@@ -392,40 +397,99 @@ struct LocalIntelligenceService: Sendable {
         model: String,
         baseURL: String
     ) async throws -> String {
-        var normalized = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        while normalized.hasSuffix("/") { normalized.removeLast() }
-        guard let url = URL(string: normalized + "/v1/chat/completions") else {
-            throw GemmaTranscriberError.invalidEndpoint
+        let cleanTranscript = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanTranscript.isEmpty else { return "" }
+
+        // Map-Reduce for long multi-hour lab transcripts so 4096-token local models never drop context
+        let effectiveSource: String
+        if cleanTranscript.count > 7_500 {
+            let sectionSummaries = await summarizeTranscriptSections(
+                cleanTranscript,
+                chunkSize: 6_500,
+                model: model,
+                baseURL: baseURL
+            )
+            effectiveSource = sectionSummaries.isEmpty ? String(cleanTranscript.prefix(7_500)) : sectionSummaries
+        } else {
+            effectiveSource = cleanTranscript
         }
 
-        let clippedTranscript = String(transcript.prefix(48_000))
         let systemPrompt = """
-        Du bist ein wissenschaftlicher Labor-Protokoll-Assistent. Erstelle ein strukturiertes, präzises Labor-Versuchsprotokoll auf Deutsch im Markdown-Format, basierend ausschließlich auf den gesprochenen Daten.
+        Du bist ein wissenschaftlicher Labor-Protokoll-Assistent. Erstelle ein strukturiertes, präzises Labor-Versuchsprotokoll auf Deutsch im Markdown-Format, basierend ausschließlich auf den vorliegenden Beobachtungen und Werten. Halluziniere nichts hinzu und lehne niemals ab.
         """
         let userPrompt = """
         Titel: \(title)
 
-        Vollständiges Transkript (ggf. mit Sprecherzuordnung):
+        Labor-Protokoll-Notizen / Transkript:
         \"\"\"
-        \(clippedTranscript)
+        \(effectiveSource)
         \"\"\"
 
-        Erstelle ein klares Laborbericht-Protokoll mit diesen Abschnitten:
+        Erstelle ein klares Laborbericht-Protokoll mit diesen Abschnitten (falls ein Punkt nicht vorkam, schreibe kurz „Keine Angabe im Protokoll“):
         1. ## Kurzfassung & Versuchsziel
-        2. ## Beteiligte Personen & Rollen
+        2. ## Beteiligte Rollen & Sicherheitsregeln
         3. ## Verwendete Materialien, Chemikalien & Geräte
         4. ## Chronologischer Ablauf & Beobachtungen
         5. ## Gemessene Werte, Zeiten & Zahlen
         6. ## Offene Fragen, Fehlerquellen & Nächste Schritte
         """
 
+        return try await runChatText(system: systemPrompt, user: userPrompt, temperature: 0.15, model: model, baseURL: baseURL)
+    }
+
+    private func summarizeTranscriptSections(
+        _ transcript: String,
+        chunkSize: Int,
+        model: String,
+        baseURL: String
+    ) async -> String {
+        var sections: [String] = []
+        var idx = transcript.startIndex
+        while idx < transcript.endIndex {
+            let end = transcript.index(idx, offsetBy: chunkSize, limitedBy: transcript.endIndex) ?? transcript.endIndex
+            sections.append(String(transcript[idx..<end]))
+            idx = end
+        }
+        // Cap at 16 evenly distributed sections if transcript is ultra-massive so synthesis stays fast
+        let selected: [String]
+        if sections.count > 16 {
+            let strideVal = Double(sections.count) / 16.0
+            selected = (0..<16).map { i in sections[min(sections.count - 1, Int(Double(i) * strideVal))] }
+        } else {
+            selected = sections
+        }
+
+        let sys = "Fasse diesen Abschnitt einer Labor-Audioaufnahme in 4–7 präzisen deutschen Stichpunkten zusammen: Geräte, Chemikalien, Sicherheitsregeln, Schritte, Messwerte & Zeiten. Keine Halluzinationen, nur Konkretes aus dem Text."
+        var extracted: [String] = []
+        for (i, sec) in selected.enumerated() {
+            let usr = "Abschnitt \(i + 1)/\(selected.count):\n\"\"\"\n\(sec)\n\"\"\""
+            if let summary = try? await runChatText(system: sys, user: usr, temperature: 0.1, model: model, baseURL: baseURL),
+               !summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                extracted.append("### Abschnitt \(i + 1)\n\(summary)")
+            }
+        }
+        return extracted.joined(separator: "\n\n")
+    }
+
+    private func runChatText(
+        system: String,
+        user: String,
+        temperature: Double,
+        model: String,
+        baseURL: String
+    ) async throws -> String {
+        var normalized = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        while normalized.hasSuffix("/") { normalized.removeLast() }
+        guard let url = URL(string: normalized + "/v1/chat/completions") else {
+            throw GemmaTranscriberError.invalidEndpoint
+        }
         let payload: [String: Any] = [
             "model": model,
-            "temperature": 0.15,
+            "temperature": temperature,
             "reasoning_effort": "none",
             "messages": [
-                ["role": "system", "content": systemPrompt],
-                ["role": "user", "content": userPrompt]
+                ["role": "system", "content": system],
+                ["role": "user", "content": user]
             ]
         ]
         let body = try JSONSerialization.data(withJSONObject: payload)
@@ -517,6 +581,25 @@ private struct JSONChatCompletionResponse: Decodable {
     let choices: [Choice]
 }
 
+/// Accepts either a JSON array of strings or a single scalar string so minor LLM schema deviations never fail decoding.
+private struct FlexibleStringArray: Decodable {
+    let values: [String]
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() {
+            values = []
+        } else if let arr = try? container.decode([String].self) {
+            values = arr
+        } else if let single = try? container.decode(String.self) {
+            let trimmed = single.trimmingCharacters(in: .whitespacesAndNewlines)
+            values = trimmed.isEmpty ? [] : [trimmed]
+        } else {
+            values = []
+        }
+    }
+}
+
 private struct AnalyzePayload: Decodable {
     struct ReminderItem: Decodable {
         let title: String?
@@ -527,26 +610,26 @@ private struct AnalyzePayload: Decodable {
     }
     struct VocabularyItem: Decodable {
         let term: String?
-        let aliases: [String]?
+        let aliases: FlexibleStringArray?
         let category: String?
         let notes: String?
     }
     struct PersonItem: Decodable {
         let officialName: String?
-        let nicknames: [String]?
+        let nicknames: FlexibleStringArray?
         let relationship: String?
         let birthday: String?
-        let likes: [String]?
-        let facts: [String]?
-        let knows: [String]?
+        let likes: FlexibleStringArray?
+        let facts: FlexibleStringArray?
+        let knows: FlexibleStringArray?
         let excerpt: String?
     }
     let title: String?
     let summary: String?
     let category: String?
     let sessionKind: String?
-    let keyPoints: [String]?
-    let actionItems: [String]?
+    let keyPoints: FlexibleStringArray?
+    let actionItems: FlexibleStringArray?
     let vocabulary: [VocabularyItem]?
     let people: [PersonItem]?
     let reminders: [ReminderItem]?
@@ -554,8 +637,8 @@ private struct AnalyzePayload: Decodable {
 
 private struct CondenseSessionPayload: Decodable {
     let summary: String?
-    let keyPoints: [String]?
-    let actionItems: [String]?
+    let keyPoints: FlexibleStringArray?
+    let actionItems: FlexibleStringArray?
 }
 
 private struct RollupPayload: Decodable {

@@ -42,13 +42,13 @@ final class PersonalMemoryStore: ObservableObject {
     // MARK: - Hints for Transcription & Analysis Prompts
 
     func transcriptionHints() -> (terms: [String], aliases: [(alias: String, canonical: String)]) {
-        let pinnedFirst = vocabulary.sorted {
-            if $0.isPinned != $1.isPinned { return $0.isPinned && !$1.isPinned }
-            return $0.usageCount > $1.usageCount
-        }
-        var terms = pinnedFirst.prefix(28).map(\.term)
-        for person in people.prefix(20) {
-            terms.append(contentsOf: person.allKnownNames)
+        // ONLY inject explicitly pinned jargon / user-corrected terms & verified people with real facts,
+        // so stray auto-extracted noise never biases speech decoding.
+        let pinnedVocab = vocabulary.filter(\.isPinned).sorted { $0.usageCount > $1.usageCount }
+        var terms = pinnedVocab.prefix(12).map(\.term)
+        for person in people where !person.factsAndNotes.isEmpty || !person.likesAndHighlights.isEmpty {
+            terms.append(person.officialName)
+            if terms.count >= 18 { break }
         }
         var seen = Set<String>()
         let uniqueTerms = terms.filter { t in
@@ -57,7 +57,7 @@ final class PersonalMemoryStore: ObservableObject {
         }
 
         var aliasPairs: [(String, String)] = []
-        for entry in vocabulary {
+        for entry in pinnedVocab {
             for alias in entry.aliases {
                 aliasPairs.append((alias, entry.term))
             }
@@ -92,7 +92,17 @@ final class PersonalMemoryStore: ObservableObject {
             )
         }
 
+        let isMeetingOrLecture = (analysis.sessionKind == .meeting || analysis.sessionKind == .vorlesung || analysis.sessionKind == .labor)
         for personMention in analysis.peopleMentions {
+            // Never auto-create brand-new stranger cards from background meeting/lecture chatter;
+            // only attach mentions in sessions if the person already exists in the user's card file.
+            if isMeetingOrLecture {
+                let candidateNames = ([personMention.officialName] + personMention.nicknames)
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty }
+                let alreadyKnown = people.contains { card in candidateNames.contains { card.matchesName($0) } }
+                guard alreadyKnown else { continue }
+            }
             upsertPersonMention(personMention, rawText: rawText, recordID: recordID, date: timestamp)
         }
 
@@ -119,6 +129,12 @@ final class PersonalMemoryStore: ObservableObject {
 
     // MARK: - Personal Vocabulary (Own Jargon Learner)
 
+    private static let disallowedAutoVocab: Set<String> = [
+        "und", "oder", "aber", "der", "die", "das", "ein", "eine", "einer", "ist", "sind", "war",
+        "wir", "ihr", "sie", "ich", "man", "app", "ja", "nein", "okay", "gut", "hier", "dort",
+        "absorption", "konzentration", "alexander", "alex"
+    ]
+
     func upsertVocabularyTerm(
         term: String,
         aliases: [String] = [],
@@ -129,6 +145,12 @@ final class PersonalMemoryStore: ObservableObject {
     ) {
         let cleanTerm = term.trimmingCharacters(in: .whitespacesAndNewlines)
         guard cleanTerm.count >= 2 else { return }
+        if !isPinned {
+            let lower = cleanTerm.lowercased()
+            if Self.disallowedAutoVocab.contains(lower) || cleanTerm.count < 4 {
+                return
+            }
+        }
 
         if let idx = vocabulary.firstIndex(where: { $0.term.caseInsensitiveCompare(cleanTerm) == .orderedSame }) {
             vocabulary[idx].usageCount += 1
@@ -204,15 +226,25 @@ final class PersonalMemoryStore: ObservableObject {
             .filter { !$0.isEmpty }
         guard let primaryName = candidateNames.first else { return }
 
+        // Ignore random passing/background first names unless real facts, likes, birthday, or relationships are stated
+        let hasSubstantiveDetail = !mention.facts.isEmpty
+            || !mention.likes.isEmpty
+            || !mention.knows.isEmpty
+            || (mention.birthday?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+            || (!mention.relationship.isEmpty && mention.relationship != "Bekannte" && mention.excerpt.count >= 24)
+        guard hasSubstantiveDetail else { return }
+
         let targetIndex = people.firstIndex { card in
             candidateNames.contains { card.matchesName($0) }
         }
 
+        // Cap stored interaction rawText so massive 3-hour transcripts don't bloat personen.json
+        let boundedRawText = rawText.count > 600 ? String(rawText.prefix(600)) + "…" : rawText
         let interaction = PersonInteractionEntry(
             date: date,
             source: recordID == nil ? "Text / Nachricht" : "Sprachnotiz",
-            summary: mention.excerpt.isEmpty ? String(rawText.prefix(160)) : mention.excerpt,
-            rawText: rawText,
+            summary: mention.excerpt.isEmpty ? String(boundedRawText.prefix(160)) : mention.excerpt,
+            rawText: boundedRawText,
             sourceRecordID: recordID
         )
 
@@ -255,15 +287,6 @@ final class PersonalMemoryStore: ObservableObject {
             people.insert(card, at: 0)
         }
 
-        // Also register person names & nicknames into jargon vocabulary so speech recognition spells them right
-        upsertVocabularyTerm(
-            term: primaryName,
-            aliases: mention.nicknames.filter { $0.count >= 4 },
-            category: "Person",
-            notes: mention.relationship,
-            isPinned: false,
-            date: date
-        )
         people.sort { $0.lastMentionedAt > $1.lastMentionedAt }
         persistAll()
     }

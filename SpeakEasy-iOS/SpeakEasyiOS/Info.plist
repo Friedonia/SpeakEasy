@@ -41,13 +41,13 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>SpeakEasy findet dein MacBook automatisch im WLAN und überträgt Diktate, Laborberichte und das geteilte Clipboard.</string>
+	<string>SpeakEasy findet dein MacBook automatisch im WLAN und überträgt Diktate, Meeting-Aufnahmen und das geteilte Clipboard.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_speakeasy._tcp</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>SpeakEasy benötigt das Mikrofon für Diktate und mehrstündige Laborpraktikum-Protokolle.</string>
+	<string>SpeakEasy benötigt das Mikrofon für Diktate sowie Meeting- und Vorlesungsaufnahmen.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>SpeakEasy transkribiert Deine Sprache lokal direkt auf dem iPhone in Text.</string>
 	<key>UIApplicationSceneManifest</key>

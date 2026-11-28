@@ -173,12 +173,12 @@ struct WidgetView: View {
                             SparkleBurstView(trigger: copySparkleTrigger)
                                 .allowsHitTesting(false)
 
-                            CopyVectorIcon()
+                            CopyVectorIcon(stagedCount: controller.stagedAttachmentPaths.count)
                                 .foregroundStyle(copyColor)
                                 .frame(width: 25, height: 26)
                                 .scaleEffect(copySuccessFlash ? 1.22 : 1.0)
 
-                            if !controller.stagedAttachmentPaths.isEmpty {
+                            if controller.stagedAttachmentPaths.count == 1 {
                                 Circle()
                                     .fill(MockupPalette.readyGreen)
                                     .overlay(Circle().stroke(Color.white, lineWidth: 1))
@@ -193,7 +193,7 @@ struct WidgetView: View {
                 Spacer(minLength: 10)
             }
 
-            // Purely visual Drop Target Overlay when dragging photo / AirDrop lab report over widget
+            // Purely visual Drop Target Overlay when dragging photos / documents / audio over widget
             if controller.isDropTargeted {
                 RoundedRectangle(cornerRadius: WidgetMetrics.cornerRadius, style: .continuous)
                     .fill(Color.black.opacity(0.34))
@@ -497,6 +497,8 @@ private struct MicrophoneVectorIcon: Shape {
 }
 
 private struct CopyVectorIcon: View {
+    var stagedCount: Int = 0
+
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
@@ -521,6 +523,15 @@ private struct CopyVectorIcon: View {
                     .stroke(lineWidth: stroke)
                     .frame(width: cardW, height: cardH)
                     .offset(x: w * 0.12, y: h * 0.11)
+
+                if stagedCount >= 2 {
+                    Text("\(stagedCount)")
+                        .font(.system(size: stagedCount >= 10 ? 8.5 : 10.5, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                        .offset(x: w * 0.12, y: h * 0.11)
+                }
             }
             .frame(width: w, height: h)
         }

@@ -142,11 +142,11 @@ struct GemmaTranscriber: Sendable {
         let cleanTerms = vocabularyTerms
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-            .prefix(20)
+            .prefix(12)
         guard !cleanTerms.isEmpty else {
             return transcriptionPrompt
         }
-        return transcriptionPrompt + "\n[Spelling reference ONLY if heard in audio: \(cleanTerms.joined(separator: ", ")). Never output or repeat this reference list.]"
+        return transcriptionPrompt + "\nSpelling hints if heard: \(cleanTerms.joined(separator: ", "))."
     }
 
     nonisolated static func applyVocabularyAliases(

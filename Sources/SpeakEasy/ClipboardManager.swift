@@ -102,6 +102,7 @@ enum ClipboardManager {
 
     /// Places files, documents, and photos onto the macOS general pasteboard.
     /// Single image files are copied as lossless PNG+TIFF image data so chat apps paste them inline.
+    /// Multiple image files write RTFD, HTML, PNG/TIFF AND file URLs across pasteboard items so both Finder/Mail and chat apps paste all images.
     @discardableResult
     static func copyFiles(_ urls: [URL]) -> [String] {
         let validURLs = urls.filter { FileManager.default.fileExists(atPath: $0.path) }
@@ -117,6 +118,53 @@ enum ClipboardManager {
 
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
+
+        var loadedImages: [(url: URL, png: Data, tiff: Data)] = []
+        for url in validURLs where isImageFile(url) {
+            if let image = NSImage(contentsOf: url),
+               let tiff = image.tiffRepresentation {
+                let png: Data? = (url.pathExtension.lowercased() == "png")
+                    ? (try? Data(contentsOf: url))
+                    : NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+                if let png {
+                    loadedImages.append((url, png, tiff))
+                }
+            }
+        }
+
+        if loadedImages.count >= 2 && loadedImages.count == validURLs.count {
+            var objects: [NSPasteboardWriting] = []
+            for (index, entry) in loadedImages.enumerated() {
+                let item = NSPasteboardItem()
+                if index == 0 {
+                    let attr = NSMutableAttributedString()
+                    for imgEntry in loadedImages {
+                        let wrapper = FileWrapper(regularFileWithContents: imgEntry.png)
+                        wrapper.preferredFilename = imgEntry.url.lastPathComponent
+                        let attachment = NSTextAttachment(fileWrapper: wrapper)
+                        attr.append(NSAttributedString(attachment: attachment))
+                        attr.append(NSAttributedString(string: "\n"))
+                    }
+                    if let rtfdData = try? attr.data(
+                        from: NSRange(location: 0, length: attr.length),
+                        documentAttributes: [.documentType: NSAttributedString.DocumentType.rtfd]
+                    ) {
+                        item.setData(rtfdData, forType: .rtfd)
+                    }
+                    let imgTags = loadedImages.map {
+                        "<img src=\"data:image/png;base64,\($0.png.base64EncodedString())\" alt=\"\($0.url.lastPathComponent)\"/>"
+                    }.joined(separator: "<br>")
+                    item.setString("<div>\(imgTags)</div>", forType: .html)
+                }
+                item.setData(entry.png, forType: .png)
+                item.setData(entry.tiff, forType: .tiff)
+                item.setString(entry.url.absoluteString, forType: .fileURL)
+                objects.append(item)
+            }
+            pasteboard.writeObjects(objects)
+            return validURLs.map(\.lastPathComponent)
+        }
+
         pasteboard.writeObjects(validURLs.map { $0 as NSURL })
         return validURLs.map(\.lastPathComponent)
     }

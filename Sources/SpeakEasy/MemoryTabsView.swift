@@ -387,9 +387,8 @@ struct SessionsTabView: View {
 
     enum SessionFilter: String, CaseIterable {
         case all = "Alle"
-        case labor = "Labor"
-        case vorlesung = "Vorlesungen"
         case meeting = "Meetings"
+        case vorlesung = "Vorlesungen"
         case condensed = "Monats-Archiv (30+ Tage)"
     }
 
@@ -397,9 +396,8 @@ struct SessionsTabView: View {
         memoryStore.sessions.filter { s in
             switch filter {
             case .all: return true
-            case .labor: return s.kind == .labor
+            case .meeting: return s.kind == .meeting || s.kind == .labor
             case .vorlesung: return s.kind == .vorlesung
-            case .meeting: return s.kind == .meeting
             case .condensed: return s.isMonthlyCondensed
             }
         }
@@ -445,15 +443,15 @@ struct SessionsTabView: View {
                 List(filteredSessions) { session in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 8) {
-                            Text(session.kind.rawValue)
+                            Text(session.kind == .labor ? "Meeting" : session.kind.rawValue)
                                 .font(.caption2.weight(.semibold))
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
                                 .background(
-                                    (session.kind == .labor ? Color.orange : (session.kind == .vorlesung ? Color.purple : Color.teal)).opacity(0.16),
+                                    (session.kind == .vorlesung ? Color.purple : Color.teal).opacity(0.16),
                                     in: Capsule()
                                 )
-                                .foregroundStyle(session.kind == .labor ? .orange : (session.kind == .vorlesung ? .purple : .teal))
+                                .foregroundStyle(session.kind == .vorlesung ? .purple : .teal)
 
                             if session.isMonthlyCondensed {
                                 Label("Monats-Zusammenfassung", systemImage: "archivebox.fill")

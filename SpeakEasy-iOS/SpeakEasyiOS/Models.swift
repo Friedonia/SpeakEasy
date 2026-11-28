@@ -10,6 +10,10 @@ enum iOSSessionKind: String, Codable, CaseIterable, Sendable {
     case vorlesung = "Vorlesung"
     case meeting = "Meeting"
     case diktat = "Diktat"
+
+    var displayName: String {
+        self == .labor ? "Meeting" : rawValue
+    }
 }
 
 struct LabSession: Identifiable, Codable, Equatable, Sendable {
@@ -29,7 +33,7 @@ struct LabSession: Identifiable, Codable, Equatable, Sendable {
     init(
         id: UUID = UUID(),
         title: String,
-        kind: iOSSessionKind = .labor,
+        kind: iOSSessionKind = .meeting,
         instituteOrContext: String = "",
         createdAt: Date = Date(),
         durationSeconds: Double = 0,
@@ -64,7 +68,7 @@ struct LabSession: Identifiable, Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
         title = try c.decode(String.self, forKey: .title)
-        kind = try c.decodeIfPresent(iOSSessionKind.self, forKey: .kind) ?? .labor
+        kind = try c.decodeIfPresent(iOSSessionKind.self, forKey: .kind) ?? .meeting
         instituteOrContext = try c.decodeIfPresent(String.self, forKey: .instituteOrContext) ?? ""
         createdAt = try c.decode(Date.self, forKey: .createdAt)
         durationSeconds = try c.decodeIfPresent(Double.self, forKey: .durationSeconds) ?? 0
